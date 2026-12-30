@@ -620,6 +620,10 @@
         </select>
       </div>
       <div class="sf">
+        <label>Tikrintojas</label>
+        <select id="st_user" onchange="renderStats()"><option value="">Visi</option></select>
+      </div>
+      <div class="sf">
         <label>Metodai</label>
         <div class="mchips" id="st_methods"></div>
       </div>
@@ -1411,6 +1415,7 @@ function clearStatsFilters(){
   document.getElementById('st_etapas').value = '';
   document.getElementById('st_kontrole').value = '';
   document.getElementById('st_tipas').value = '';
+  document.getElementById('st_user').value = '';
   document.getElementById('st_from').value = '';
   document.getElementById('st_to').value = '';
   document.getElementById('st_exclude').value = '';
@@ -1433,6 +1438,7 @@ function statFiltered(){
   const etap = document.getElementById('st_etapas').value;
   const kont = document.getElementById('st_kontrole').value;
   const tip  = document.getElementById('st_tipas').value;
+  const user = document.getElementById('st_user').value;
   const from = document.getElementById('st_from').value;
   const to   = document.getElementById('st_to').value;
   const excl = document.getElementById('st_exclude').value.trim().toLowerCase();
@@ -1442,12 +1448,22 @@ function statFiltered(){
     if(etap && r.busena !== etap) return false;
     if(kont && r.kontrole !== kont) return false;
     if(tip && r.tipas !== tip) return false;
+    if(user && r.by !== user) return false;
     if(excl && (r.rmc||'').toLowerCase().includes(excl)) return false;
     const ym = statYM(r); if(!ym) return false;
     if(from && ym < from.slice(0,7)) return false;
     if(to && ym > to.slice(0,7)) return false;
     return true;
   });
+}
+
+// fill the inspector (SubmittedBy) dropdown from the data, keeping the current choice
+function populateStatUsers(){
+  const sel = document.getElementById('st_user'); if(!sel) return;
+  const cur = sel.value;
+  const names = [...new Set(_allRecords.map(r => r.by).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'lt'));
+  sel.innerHTML = '<option value="">Visi</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(cur && names.includes(cur)) sel.value = cur;
 }
 
 // cssvar helper (works in light + dark)
@@ -1465,6 +1481,7 @@ function renderStats(){
   if(!_allRecords.length){ tiles.innerHTML=''; tableBox.innerHTML=''; note.textContent=''; if(_statChart){_statChart.destroy();_statChart=null;}
     tiles.innerHTML = '<div class="stats-msg">' + (currentUser ? 'Kraunami duomenys… arba įrašų nėra.' : 'Prisijunkite, kad matytumėte statistiką.') + '</div>'; return; }
 
+  populateStatUsers();
   const recs = statFiltered();
   // aggregate: months -> method -> {ok,nok}
   const monthsSet = new Set(), agg = {};

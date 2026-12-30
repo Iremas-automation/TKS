@@ -12,6 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>TKS – MBL</title>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.10.0/lib/msal-browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   :root{
     --bg:#eef0f2;--surface:#ffffff;--ink:#1a1c1f;
@@ -285,7 +286,38 @@
     .list-body{padding:0 12px;margin-top:12px;}
     .toast{max-width:calc(100vw - 24px);box-sizing:border-box;}
     .lb-img img{max-width:100%;}
+    .stats-filters{gap:10px;}
+    .stats-chart{height:300px;}
   }
+
+  /* ── Statistika ── */
+  .stats-body{max-width:1100px;margin:22px auto 0;padding:0 20px;}
+  .stats-wrap{display:flex;flex-direction:column;gap:16px;}
+  .stats-presets{display:flex;gap:8px;flex-wrap:wrap;}
+  .preset-btn{font-family:var(--font);font-size:14px;font-weight:600;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 18px;cursor:pointer;}
+  .preset-btn.active{background:var(--orange);color:#fff;border-color:var(--orange);}
+  .stats-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;}
+  .sf{display:flex;flex-direction:column;gap:4px;}
+  .sf label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);}
+  .sf select,.sf input{font-family:var(--font);font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;}
+  .sf input[type=date]{min-width:140px;}
+  .mchips{display:flex;flex-wrap:wrap;gap:6px;}
+  .mchip{font-size:13px;font-weight:600;border:1.5px solid var(--border);border-radius:20px;padding:5px 12px;cursor:pointer;color:var(--muted);background:var(--surface);user-select:none;}
+  .mchip.on{border-color:var(--orange);background:var(--orange);color:#fff;}
+  .sf-clear{font-family:var(--font);font-size:12px;font-weight:600;color:var(--orange-dim);background:none;border:none;cursor:pointer;padding:8px 2px;text-decoration:underline;}
+  .stats-tiles{display:flex;flex-wrap:wrap;gap:10px;}
+  .stile{flex:1 1 140px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;}
+  .stile .v{font-size:22px;font-weight:800;color:var(--ink);line-height:1.1;}
+  .stile .k{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-top:4px;}
+  .stile.accent .v{color:var(--orange-dim);}
+  .stats-chart{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;height:420px;position:relative;}
+  .stats-note{font-size:12px;color:var(--muted);line-height:1.5;}
+  .stats-table{overflow-x:auto;}
+  .stats-table table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:480px;}
+  .stats-table th,.stats-table td{border:1px solid var(--border);padding:6px 9px;text-align:right;white-space:nowrap;}
+  .stats-table th:first-child,.stats-table td:first-child{text-align:left;}
+  .stats-table thead th{background:var(--bg);color:var(--muted);font-weight:700;}
+  .stats-msg{color:var(--muted);font-size:14px;padding:30px 10px;text-align:center;}
 </style>
 </head>
 <body>
@@ -331,6 +363,7 @@
   <button class="tab active" id="tabbtn-form" onclick="gotoTab('form')">＋ Techninė kontrolė</button>
   <button class="tab" id="tabbtn-tests" onclick="gotoTab('tests')">🧪 NDT bandymai</button>
   <button class="tab" id="tabbtn-list" onclick="switchTab('list')">☰ Ž-40</button>
+  <button class="tab" id="tabbtn-stats" onclick="switchTab('stats')">📊 Statistika</button>
 </div>
 
 <div class="resubmit" id="resubmit" style="display:none">
@@ -545,6 +578,74 @@
       <div class="list-count" id="list_count"></div>
       <div id="list_container"><div class="list-msg">—</div></div>
     </div>
+  </div>
+</div>
+
+<div class="stats-body" id="tab-stats" style="display:none">
+  <div class="stats-wrap">
+
+    <div class="stats-presets">
+      <button class="preset-btn active" id="pb-nokpct" data-preset="nokpct" onclick="setPreset('nokpct')">NOK %</button>
+      <button class="preset-btn" id="pb-counts" data-preset="counts" onclick="setPreset('counts')">Siūlių skaičius</button>
+      <button class="sf-clear" style="margin-left:auto" onclick="refreshStats()">⟳ Atnaujinti duomenis</button>
+    </div>
+
+    <div class="stats-filters">
+      <div class="sf">
+        <label>Etapas</label>
+        <select id="st_etapas" onchange="renderStats()">
+          <option value="">Visi etapai</option>
+          <option value="Suvirinimas" selected>Suvirinimas</option>
+          <option value="Paruošimas">Paruošimas</option>
+          <option value="Prieš suvirinimą">Prieš suvirinimą</option>
+          <option value="Mechaninis">Mechaninis</option>
+          <option value="Surinkimas">Surinkimas</option>
+          <option value="Dažymas">Dažymas</option>
+        </select>
+      </div>
+      <div class="sf">
+        <label>Kontrolė</label>
+        <select id="st_kontrole" onchange="renderStats()">
+          <option value="">Visos</option>
+          <option value="Galutinis">Galutinis</option>
+          <option value="Tarpinis">Tarpinis</option>
+        </select>
+      </div>
+      <div class="sf">
+        <label>Tipas</label>
+        <select id="st_tipas" onchange="renderStats()">
+          <option value="">Visi</option>
+          <option value="RMC">RMC</option>
+          <option value="Subranga">Subranga</option>
+        </select>
+      </div>
+      <div class="sf">
+        <label>Metodai</label>
+        <div class="mchips" id="st_methods"></div>
+      </div>
+      <div class="sf">
+        <label>Nuo</label>
+        <input type="date" id="st_from" onchange="renderStats()">
+      </div>
+      <div class="sf">
+        <label>Iki</label>
+        <input type="date" id="st_to" onchange="renderStats()">
+      </div>
+      <div class="sf">
+        <label>Išskirti RMC nr.</label>
+        <input type="text" id="st_exclude" placeholder="pvz. RMC-2302" oninput="renderStats()" style="min-width:130px">
+      </div>
+      <button class="sf-clear" onclick="clearStatsFilters()">Išvalyti</button>
+    </div>
+
+    <div class="stats-tiles" id="st_tiles"></div>
+
+    <div class="stats-chart"><canvas id="st_canvas"></canvas></div>
+
+    <div class="stats-table" id="st_table"></div>
+
+    <div class="stats-note" id="st_note"></div>
+
   </div>
 </div>
 
@@ -1266,7 +1367,7 @@ function gotoTab(name){
   switchTab(name);
 }
 function switchTab(name){
-  ['form','tests','list'].forEach(t => {
+  ['form','tests','list','stats'].forEach(t => {
     document.getElementById('tab-' + t).style.display = (t === name) ? '' : 'none';
     document.getElementById('tabbtn-' + t).classList.toggle('active', t === name);
   });
@@ -1277,6 +1378,185 @@ function switchTab(name){
   } else {
     if(_listTimer){ clearInterval(_listTimer); _listTimer = null; }
   }
+  if(name === 'stats'){
+    if(_allRecords.length === 0 && currentUser && !DEV_SKIP_LOGIN) loadList().then(renderStats);
+    else renderStats();
+  }
+}
+
+// ─────────────────── STATISTIKA ───────────────────
+const STAT_METHODS = ['VT','PT','MT','UT','RT'];   // suvirinimo NOK % metodai
+let _statMethods = new Set(STAT_METHODS);           // currently selected method chips
+let _statPreset = 'nokpct';
+let _statChart = null;
+
+function buildMethodChips(){
+  const box = document.getElementById('st_methods');
+  box.innerHTML = STAT_METHODS.map(m =>
+    `<span class="mchip on" data-m="${m}" onclick="toggleStatMethod('${m}')">${m}</span>`).join('');
+}
+function toggleStatMethod(m){
+  if(_statMethods.has(m)) _statMethods.delete(m); else _statMethods.add(m);
+  const el = document.querySelector(`#st_methods .mchip[data-m="${m}"]`);
+  if(el) el.classList.toggle('on', _statMethods.has(m));
+  renderStats();
+}
+function setPreset(p){
+  _statPreset = p;
+  document.getElementById('pb-nokpct').classList.toggle('active', p === 'nokpct');
+  document.getElementById('pb-counts').classList.toggle('active', p === 'counts');
+  renderStats();
+}
+function clearStatsFilters(){
+  document.getElementById('st_etapas').value = '';
+  document.getElementById('st_kontrole').value = '';
+  document.getElementById('st_tipas').value = '';
+  document.getElementById('st_from').value = '';
+  document.getElementById('st_to').value = '';
+  document.getElementById('st_exclude').value = '';
+  _statMethods = new Set(STAT_METHODS);
+  document.querySelectorAll('#st_methods .mchip').forEach(c => c.classList.add('on'));
+  renderStats();
+}
+async function refreshStats(){
+  if(currentUser && !DEV_SKIP_LOGIN){ await loadList(); }
+  renderStats();
+}
+
+// method for a record: NDT test if present, otherwise visual (VT) for technical-control records
+function statMethod(r){ return (r.testas && r.testas.trim()) ? r.testas.trim() : 'VT'; }
+function statYM(r){ if(!r.created) return ''; const d = new Date(r.created); return isNaN(d) ? '' : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+const LT_MONTHS = ['sausis','vasaris','kovas','balandis','gegužė','birželis','liepa','rugpjūtis','rugsėjis','spalis','lapkritis','gruodis'];
+function ymLabel(ym){ const [y,m] = ym.split('-'); return `${y} ${LT_MONTHS[(+m)-1]||m}`; }
+
+function statFiltered(){
+  const etap = document.getElementById('st_etapas').value;
+  const kont = document.getElementById('st_kontrole').value;
+  const tip  = document.getElementById('st_tipas').value;
+  const from = document.getElementById('st_from').value;
+  const to   = document.getElementById('st_to').value;
+  const excl = document.getElementById('st_exclude').value.trim().toLowerCase();
+  return _allRecords.filter(r => {
+    const m = statMethod(r);
+    if(!_statMethods.has(m)) return false;
+    if(etap && r.busena !== etap) return false;
+    if(kont && r.kontrole !== kont) return false;
+    if(tip && r.tipas !== tip) return false;
+    if(excl && (r.rmc||'').toLowerCase().includes(excl)) return false;
+    const ym = statYM(r); if(!ym) return false;
+    if(from && ym < from.slice(0,7)) return false;
+    if(to && ym > to.slice(0,7)) return false;
+    return true;
+  });
+}
+
+// cssvar helper (works in light + dark)
+function cssv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+const METHOD_COLORS = { VT:'#e8640a', PT:'#2563eb', MT:'#0d9488', UT:'#9333ea', RT:'#ca8a04' };
+
+function renderStats(){
+  const tab = document.getElementById('tab-stats');
+  if(!tab || tab.style.display === 'none') return;
+  const tiles = document.getElementById('st_tiles');
+  const tableBox = document.getElementById('st_table');
+  const note = document.getElementById('st_note');
+
+  if(typeof Chart === 'undefined'){ tiles.innerHTML = '<div class="stats-msg">Grafikų biblioteka neįsikėlė (patikrinkite interneto ryšį).</div>'; return; }
+  if(!_allRecords.length){ tiles.innerHTML=''; tableBox.innerHTML=''; note.textContent=''; if(_statChart){_statChart.destroy();_statChart=null;}
+    tiles.innerHTML = '<div class="stats-msg">' + (currentUser ? 'Kraunami duomenys… arba įrašų nėra.' : 'Prisijunkite, kad matytumėte statistiką.') + '</div>'; return; }
+
+  const recs = statFiltered();
+  // aggregate: months -> method -> {ok,nok}
+  const monthsSet = new Set(), agg = {};
+  recs.forEach(r => {
+    const ym = statYM(r), m = statMethod(r);
+    const ok = (Number(r.ok)||0) + (Number(r.okn)||0), nok = Number(r.nok)||0;
+    monthsSet.add(ym);
+    (agg[ym] = agg[ym] || {})[m] = agg[ym][m] || {ok:0,nok:0};
+    agg[ym][m].ok += ok; agg[ym][m].nok += nok;
+  });
+  const months = [...monthsSet].sort();
+  const methods = STAT_METHODS.filter(m => _statMethods.has(m));
+
+  // totals
+  let tOk=0,tNok=0;
+  recs.forEach(r => { tOk += (Number(r.ok)||0)+(Number(r.okn)||0); tNok += Number(r.nok)||0; });
+  const tTot = tOk + tNok;
+  const tPct = tTot ? (tNok/tTot*100) : 0;
+
+  tiles.innerHTML = `
+    <div class="stile"><div class="v">${tTot.toLocaleString('lt-LT')}</div><div class="k">Patikrinta siūlių</div></div>
+    <div class="stile"><div class="v">${tNok.toLocaleString('lt-LT')}</div><div class="k">NOK siūlių</div></div>
+    <div class="stile accent"><div class="v">${tPct.toFixed(1)} %</div><div class="k">Bendras NOK %</div></div>
+    <div class="stile"><div class="v">${months.length}</div><div class="k">Mėnesių</div></div>`;
+
+  const ink = cssv('--ink'), muted = cssv('--muted'), grid = cssv('--border');
+  const labels = months.map(ymLabel);
+  let datasets, chartType, yTitle, stacked=false;
+
+  if(_statPreset === 'nokpct'){
+    chartType='line'; yTitle='NOK %';
+    datasets = methods.map(m => ({
+      label:m,
+      data: months.map(ym => { const a=(agg[ym]||{})[m]; const t=a?a.ok+a.nok:0; return t? +(a.nok/t*100).toFixed(2):null; }),
+      borderColor: METHOD_COLORS[m]||muted, backgroundColor: METHOD_COLORS[m]||muted,
+      borderWidth:2, tension:.25, spanGaps:true, pointRadius:3
+    }));
+    // overall bold line
+    datasets.push({
+      label:'Bendras', borderColor: ink, backgroundColor: ink, borderWidth:3, tension:.25, pointRadius:3,
+      data: months.map(ym => { let o=0,n=0; methods.forEach(m=>{const a=(agg[ym]||{})[m]; if(a){o+=a.ok;n+=a.nok;}}); const t=o+n; return t? +(n/t*100).toFixed(2):null; })
+    });
+  } else {
+    chartType='bar'; yTitle='Siūlių skaičius'; stacked=true;
+    const okData = months.map(ym => { let o=0; methods.forEach(m=>{const a=(agg[ym]||{})[m]; if(a)o+=a.ok;}); return o; });
+    const nokData = months.map(ym => { let n=0; methods.forEach(m=>{const a=(agg[ym]||{})[m]; if(a)n+=a.nok;}); return n; });
+    datasets = [
+      { label:'OK', data:okData, backgroundColor: cssv('--green')||'#1e7e4a', stack:'s' },
+      { label:'NOK', data:nokData, backgroundColor: cssv('--red')||'#c0392b', stack:'s' }
+    ];
+  }
+
+  if(_statChart) _statChart.destroy();
+  _statChart = new Chart(document.getElementById('st_canvas').getContext('2d'), {
+    type: chartType,
+    data: { labels, datasets },
+    options: {
+      responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{ labels:{ color:ink, font:{size:12}, usePointStyle:true } },
+        tooltip:{ callbacks:{ label:(c)=> _statPreset==='nokpct'
+          ? `${c.dataset.label}: ${c.parsed.y==null?'—':c.parsed.y.toFixed(2)+' %'}`
+          : `${c.dataset.label}: ${(c.parsed.y||0).toLocaleString('lt-LT')}` } }
+      },
+      scales:{
+        x:{ stacked, ticks:{ color:muted }, grid:{ color:grid } },
+        y:{ stacked, beginAtZero:true, title:{display:true,text:yTitle,color:muted},
+            ticks:{ color:muted, callback:(v)=> _statPreset==='nokpct'? v+' %' : v }, grid:{ color:grid } }
+      }
+    }
+  });
+
+  // table
+  if(_statPreset === 'nokpct'){
+    let h = '<table><thead><tr><th>Mėnuo</th>' + methods.map(m=>`<th>${m} NOK%</th>`).join('') + '<th>Bendras NOK%</th><th>Patikrinta</th></tr></thead><tbody>';
+    months.forEach(ym => {
+      let o=0,n=0; const cells = methods.map(m=>{ const a=(agg[ym]||{})[m]; const t=a?a.ok+a.nok:0; if(a){o+=a.ok;n+=a.nok;} return `<td>${t? (a.nok/t*100).toFixed(1)+' %':'–'}</td>`; }).join('');
+      const t=o+n;
+      h += `<tr><td>${ymLabel(ym)}</td>${cells}<td><b>${t? (n/t*100).toFixed(1)+' %':'–'}</b></td><td>${t.toLocaleString('lt-LT')}</td></tr>`;
+    });
+    tableBox.innerHTML = h + '</tbody></table>';
+  } else {
+    let h = '<table><thead><tr><th>Mėnuo</th><th>OK</th><th>NOK</th><th>Iš viso</th><th>NOK %</th></tr></thead><tbody>';
+    months.forEach(ym => {
+      let o=0,n=0; methods.forEach(m=>{const a=(agg[ym]||{})[m]; if(a){o+=a.ok;n+=a.nok;}}); const t=o+n;
+      h += `<tr><td>${ymLabel(ym)}</td><td>${o.toLocaleString('lt-LT')}</td><td>${n.toLocaleString('lt-LT')}</td><td>${t.toLocaleString('lt-LT')}</td><td>${t?(n/t*100).toFixed(1)+' %':'–'}</td></tr>`;
+    });
+    tableBox.innerHTML = h + '</tbody></table>';
+  }
+
+  note.innerHTML = 'Metodas: NDT bandymuose – pasirinktas bandymas; techninėje kontrolėje (be bandymo) – vizualinė patikra <b>VT</b>. ' +
+    '„OK" apima ir „OK su nuokrypiais". NOK % = NOK / (OK + NOK). Mėnuo imamas pagal įrašo sukūrimo datą.';
 }
 
 // Refresh only when the tab is actually visible, to avoid pointless calls in the background
@@ -1346,6 +1626,7 @@ async function loadList(){
     populateUserFilter();
     const sy = window.scrollY;
     applyFilters();
+    if(document.getElementById('tab-stats').style.display !== 'none') renderStats();
     window.scrollTo(0, sy);      // keep the user where they were during background refresh
   }catch(e){
     if(firstLoad) cont.innerHTML = '<div class="list-msg err">Klaida: ' + e.message + '</div>';
@@ -2298,6 +2579,7 @@ function applyTheme(theme){
   document.documentElement.setAttribute('data-theme', theme);
   document.getElementById('themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
   localStorage.setItem('mbl-theme', theme);
+  if(document.getElementById('tab-stats') && document.getElementById('tab-stats').style.display !== 'none') renderStats();
 }
 function toggleTheme(){
   const cur = document.documentElement.getAttribute('data-theme') || 'light';
@@ -2306,6 +2588,7 @@ function toggleTheme(){
 applyTheme(localStorage.getItem('mbl-theme') || 'light');
 
 // Init
+buildMethodChips();
 setupZoom();
 initAuth();
 </script>

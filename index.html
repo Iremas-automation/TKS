@@ -1500,11 +1500,11 @@ function renderStats(){
       label:m,
       data: months.map(ym => { const a=(agg[ym]||{})[m]; const t=a?a.ok+a.nok:0; return t? +(a.nok/t*100).toFixed(2):null; }),
       borderColor: METHOD_COLORS[m]||muted, backgroundColor: METHOD_COLORS[m]||muted,
-      borderWidth:2, tension:.25, spanGaps:true, pointRadius:3
+      borderWidth:2, borderDash:[6,4], tension:.25, spanGaps:true, pointRadius:3
     }));
-    // overall bold line
+    // overall bold solid line
     datasets.push({
-      label:'Bendras', borderColor: ink, backgroundColor: ink, borderWidth:3, tension:.25, pointRadius:3,
+      label:'Bendras', borderColor: ink, backgroundColor: ink, borderWidth:3, borderDash:[], tension:.25, pointRadius:3,
       data: months.map(ym => { let o=0,n=0; methods.forEach(m=>{const a=(agg[ym]||{})[m]; if(a){o+=a.ok;n+=a.nok;}}); const t=o+n; return t? +(n/t*100).toFixed(2):null; })
     });
   } else {
